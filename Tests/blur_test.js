@@ -97,6 +97,11 @@ const PAGES = {
   // An address seen on LinkedIn's phone site, rather than /feed/.
   page = await opened("https://www.linkedin.com/mwlite/feed", feed, ", networkOnly: true");
   check(!(await page.locator("#third").isVisible()) && await page.locator("#friend").isVisible(), "works at other feed addresses");
+  page = await opened("https://www.linkedin.com/feed/", `<div id="late" style="display:none">` +
+    feedPost("friend", "", false) + feedPost("third", "", false, "Hello", "3rd+").replace("• 3rd", "\u2219 3rd") + `</div>`, ", networkOnly: true");
+  await page.evaluate(() => { document.getElementById("late").style.display = ""; });
+  await page.waitForTimeout(1800);
+  check(!(await page.locator("#third").isVisible()) && await page.locator("#friend").isVisible(), "catches posts that change size later");
   const strangers = ["s1", "s2", "s3"].map((id) => feedPost(id, "", true)).join("");
   page = await opened("https://www.linkedin.com/feed/", `<div>${strangers}</div>`, ", networkOnly: true");
   check((await page.locator("#s1:visible, #s2:visible, #s3:visible").count()) === 0, "network only removes a run of strangers");

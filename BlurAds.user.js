@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blur Ads
 // @description  Blurs sponsored posts on Facebook, Instagram and LinkedIn. Tap one to show it.
-// @version      1.6
+// @version      1.7
 // @match        https://*.facebook.com/*
 // @match        https://*.instagram.com/*
 // @match        https://*.linkedin.com/*
@@ -154,8 +154,9 @@
   const SUGGESTION = /^(suggested( posts?| for you)?|recommended for you|jobs? recommended for you|add to your feed|people you may know.*|people to follow.*|more suggestions.*|popular course.*|try premium.*)$/i;
   const FOLLOW = /^\+?\s*(follow|connect)$/i;
   const REACTED = /\b(likes?|liked|loves?|loved|celebrates?|celebrated|supports?|supported|finds?|found|commented on|reposted|reacted to|shared|replied to .{1,60} on) this\b/i;
-  const THIRD = /(^|[·•])\s*3rd\s*\+?(\s*degree.*)?$/i;
-  const CONNECTION = /[·•]\s*(1st|you)\b/i;
+  // Any kind of dot can come before these.
+  const THIRD = /(^|[^a-z0-9])3rd\s*\+/i;
+  const CONNECTION = /[^\w\s,.'’-]\s*(1st|you)\b/i;
 
   // The post whose top lines contain this label, if it hasn't been dealt with.
   function headerOwner(label) {
@@ -265,6 +266,8 @@
     waiting = true;
     setTimeout(() => { waiting = false; scan(); }, 300);
   }).observe(document, { childList: true, subtree: true, characterData: true });
+  // Posts can change size without the page changing, such as when a picture loads.
+  setInterval(() => { if (!document.hidden) scan(); }, 1500);
   showStatus();
   scan();
 })();

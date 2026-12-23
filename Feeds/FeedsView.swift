@@ -127,6 +127,9 @@ private struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmSignOut = false
 
+    /// Matches the build number shown in TestFlight.
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+
     var body: some View {
         NavigationStack {
             Form {
@@ -152,6 +155,9 @@ private struct SettingsView: View {
                     Button("Sign out of both", role: .destructive) { confirmSignOut = true }
                 } footer: {
                     Text("You sign in on Instagram's and LinkedIn's own pages. This app doesn't read, save or send your password. Your sign-in stays on this iPhone.")
+                }
+                Section {
+                    LabeledContent("Version", value: Self.version)
                 }
             }
             .navigationTitle("Settings")
