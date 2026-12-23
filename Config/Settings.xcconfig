@@ -1,0 +1,3 @@
+// The only setting you should need to change.
+// Must be unique to you: lowercase letters, numbers, dots and hyphens.
+APP_BUNDLE_ID = com.example.my-ad-blocker
