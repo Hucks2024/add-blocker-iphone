@@ -2,12 +2,28 @@
 
 Blocks ads and trackers in Safari. It has switches for ads, trackers and cookie
 banners, a list of sites to leave alone, and a list of extra domains to block.
-It collects nothing: Safari does the blocking, and the app never sees your browsing.
+The app collects nothing: Safari does the blocking, and the app never sees your browsing.
 
-It works in Safari only. It can't block ads inside other apps, and ads that a site serves
+The app works in Safari only. It can't block ads inside other apps, and ads that a site serves
 from its own servers (such as YouTube's) will still get through.
 
-## Install it on your iPhone
+## Block ads in all apps (no Mac needed)
+
+`AdBlocker-AllApps.mobileconfig` is an iPhone settings profile that uses AdGuard's public DNS
+service to block known ad and tracking servers in every app.
+
+1. Save the file to the Files app on your iPhone and tap it.
+2. Open Settings → General → VPN & Device Management, tap **Ad Blocker (all apps)** and
+   install it. It says "Not Signed" because it's homemade.
+
+It can't block ads that come from the same servers as the content, such as those in YouTube,
+Instagram, Facebook and TikTok. Some apps may show an empty space where an ad was, and
+rewarded ads in games may stop working. A VPN or iCloud Private Relay can bypass it.
+
+AdGuard receives the names of the sites and servers your iPhone looks up, but not the pages
+you view or what you type. To turn blocking off, remove the profile on the same settings screen.
+
+## Install the Safari app
 
 You need a Mac with [Xcode](https://apps.apple.com/app/xcode/id497799835), an iPhone
 on iOS 16 or later, a cable and an Apple Account. The free account works, but the app

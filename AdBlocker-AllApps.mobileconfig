@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadIdentifier</key>
+	<string>io.github.hucks2024.add-blocker-iphone</string>
+	<key>PayloadUUID</key>
+	<string>B2572C61-CB11-4007-9D72-F86C3557B802</string>
+	<key>PayloadDisplayName</key>
+	<string>Ad Blocker (all apps)</string>
+	<key>PayloadDescription</key>
+	<string>Blocks known ad and tracking servers in all apps by using AdGuard's public DNS service. AdGuard receives the names of the sites and servers your iPhone looks up. Remove this profile to turn it off.</string>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>io.github.hucks2024.add-blocker-iphone.dns</string>
+			<key>PayloadUUID</key>
+			<string>A7DD36E3-C79A-47F6-9F76-FF7D0D4A529F</string>
+			<key>PayloadDisplayName</key>
+			<string>AdGuard DNS</string>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerURL</key>
+				<string>https://dns.adguard-dns.com/dns-query</string>
+				<key>ServerAddresses</key>
+				<array>
+					<string>94.140.14.14</string>
+					<string>94.140.15.15</string>
+					<string>2a10:50c0::ad1:ff</string>
+					<string>2a10:50c0::ad2:ff</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>
