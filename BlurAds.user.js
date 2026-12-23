@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         Blur Ads
 // @description  Blurs sponsored posts on Facebook, Instagram and LinkedIn. Tap one to show it.
-// @version      1.0
+// @version      1.1
 // @match        https://*.facebook.com/*
 // @match        https://*.instagram.com/*
 // @match        https://*.linkedin.com/*
 // @run-at       document-end
+// @inject-into  content
 // @grant        none
-// @noframes
 // ==/UserScript==
 
 (function () {
@@ -32,10 +32,10 @@
       "(\\s*[·•].*|\\s+by\\s.*)?$",
     "i"
   );
-  const AD_LINK = 'a[href*="/ads/about"], a[href*="facebook.com/ads/"]';
+  const AD_MARK = 'a[href*="/ads/about"], a[href*="facebook.com/ads/"], [data-sponsored-tracking-url], ' +
+    '[data-is-sponsored], [componentkey*="urn:li:sponsored"]';
 
-  const style = document.createElement("style");
-  style.textContent = `
+  const CSS = `
     [data-ad-blur="on"] { position: relative !important; overflow: hidden !important; cursor: pointer; }
     [data-ad-blur="on"] > * { filter: blur(24px) !important; pointer-events: none !important; }
     [data-ad-blur="on"]::after {
@@ -44,7 +44,14 @@
       padding: 10px 16px; border-radius: 20px; background: #000c; color: #fff;
       font: 600 15px -apple-system, sans-serif; pointer-events: none;
     }`;
-  document.head.append(style);
+  const style = document.createElement("style");
+  style.textContent = CSS;
+  // Sites may refuse added <style> elements or remove them, so use a style sheet object too.
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  } catch { /* The <style> element covers this. */ }
 
   const clean = (text) => (text || "").replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim();
   const isLabel = (text) => {
@@ -53,7 +60,7 @@
   };
 
   function isAd(post) {
-    if (post.querySelector(AD_LINK)) return true;
+    if (post.matches(AD_MARK) || post.querySelector(AD_MARK)) return true;
     for (const element of post.querySelectorAll("span, a, p, div, h4, [aria-label], [aria-labelledby]")) {
       // Comments are nested posts on Facebook: their text says nothing about this one.
       if (element.closest(posts) !== post) continue;
@@ -72,14 +79,70 @@
     }
   }
 
+  // Finds the post around a label without relying on the site's own markup: the first
+  // ancestor that is post-sized and sits beside other large blocks in the feed.
+  function postAround(label) {
+    let fallback = null;
+    for (let node = label; node && node !== document.body; node = node.parentElement) {
+      const box = node.getBoundingClientRect();
+      if (box.height > innerHeight * 3) break;
+      if (box.height < 200 || box.width < innerWidth * 0.5) continue;
+      fallback ||= node;
+      const neighbours = [...(node.parentElement?.children || [])]
+        .filter((other) => other !== node && other.getBoundingClientRect().height >= 200 &&
+          // Another post has several buttons or links. A picture within this post doesn't.
+          other.querySelectorAll('a, button, [role="button"]').length >= 3);
+      if (neighbours.length) return node;
+    }
+    return fallback;
+  }
+
+  function findLabels() {
+    const found = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode.nodeValue;
+      if (text.length < 80 && isLabel(text)) found.push(walker.currentNode.parentElement);
+    }
+    return found;
+  }
+
+  function blur(post) {
+    post.dataset.adBlur = "on";
+    hushVideos(post);
+    count += 1;
+    showStatus();
+  }
+
+  // A short message, so it's clear whether the script is running.
+  let count = 0;
+  let hideTimer;
+  const status = document.createElement("div");
+  status.id = "blur-ads-status";
+  status.style.cssText = "position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;" +
+    "padding:8px 14px;border-radius:18px;background:#0a66c2;color:#fff;white-space:nowrap;" +
+    "font:600 14px -apple-system,sans-serif;pointer-events:none";
+  function showStatus() {
+    if (window !== window.top) return;
+    status.textContent = `Blur Ads is on: ${count} blurred`;
+    document.documentElement.append(status);
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => status.remove(), 5000);
+  }
+
   function scan() {
+    if (!document.body) return;
+    if (!style.isConnected) document.head?.append(style);
+    for (const post of document.querySelectorAll('[data-ad-blur="on"]')) hushVideos(post);
     for (const post of document.querySelectorAll(posts)) {
-      if (post.dataset.adBlur === "on") hushVideos(post);
-      if (post.dataset.adBlur || post.parentElement?.closest("[data-ad-blur]")) continue;
-      if (isAd(post)) {
-        post.dataset.adBlur = "on";
-        hushVideos(post);
-      }
+      if (post.closest("[data-ad-blur]") || post.querySelector("[data-ad-blur]")) continue;
+      if (post.getBoundingClientRect().height <= innerHeight * 3 && isAd(post)) blur(post);
+    }
+    // Catches ads whose post isn't marked up in a way listed in POSTS.
+    for (const label of findLabels()) {
+      if (label.closest(`[data-ad-blur], [role="article"] [role="article"]`)) continue;
+      const post = postAround(label);
+      if (post && !post.querySelector("[data-ad-blur]")) blur(post);
     }
   }
 
@@ -97,6 +160,7 @@
     if (waiting) return;
     waiting = true;
     setTimeout(() => { waiting = false; scan(); }, 300);
-  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }).observe(document, { childList: true, subtree: true, characterData: true });
+  showStatus();
   scan();
 })();

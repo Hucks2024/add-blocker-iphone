@@ -52,6 +52,9 @@ can't change the Facebook, Instagram or LinkedIn **apps**, because iPhones keep 
 4. Open those sites in Safari instead of their apps. If a link opens the app, press and hold
    it and choose Open in Safari.
 
+When a page opens, a blue "Blur Ads is on" message shows for a few seconds. If you don't see it,
+the script isn't running: check you're in Safari and not the app, then check step 3.
+
 It has only been tested on made-up pages, not the real sites. It looks for labels such as
 "Sponsored" and "Promoted", so it may miss some ads, and a site redesign can stop it working.
 

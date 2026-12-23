@@ -19,6 +19,9 @@ const PAGES = {
   "https://www.linkedin.com/feed/": [
     ["ad", `<div data-urn="urn:li:activity:1"><span>Promoted</span></div>`],
     ["ad", `<div data-urn="urn:li:activity:2"><span>Promoted by Example Ltd</span></div>`],
+    // Unfamiliar markup, laid out like the ad in the LinkedIn feed on an iPhone.
+    ["ad", `<div><div><div class="x1"><b>Example Ltd</b><p>62,412 followers</p><p><span>Promoted</span></p></div><div style="height:500px">picture</div><div>Like</div></div></div>`],
+    ["ok", `<div><div><div class="x1"><b>Friend</b><p>4h</p></div><div style="height:500px">Promoted to manager today</div></div></div>`],
     ["ok", `<div data-urn="urn:li:activity:3"><p>I got promoted!</p><span>3 comments</span></div>`],
   ],
 };
@@ -33,6 +36,7 @@ const PAGES = {
     await page.route("**/*", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: "<!DOCTYPE html><head></head><body><main></main></body>" }));
     await page.goto(url);
     await page.evaluate(script);
+    check(await page.locator("#blur-ads-status").isVisible(), `${url} says it is running`);
     // Added afterwards, as when scrolling.
     await page.evaluate((html) => { document.querySelector("main").innerHTML = html; }, posts.map(wrap).join(""));
     await page.waitForTimeout(500);
