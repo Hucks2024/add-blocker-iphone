@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blur Ads
 // @description  Blurs sponsored posts on Facebook, Instagram and LinkedIn. Tap one to show it.
-// @version      1.4
+// @version      1.5
 // @match        https://*.facebook.com/*
 // @match        https://*.instagram.com/*
 // @match        https://*.linkedin.com/*
@@ -119,9 +119,10 @@
       if (box.height < 200 || box.width < innerWidth * 0.5) continue;
       fallback ||= node;
       const neighbours = [...(node.parentElement?.children || [])]
-        .filter((other) => other !== node && other.getBoundingClientRect().height >= 200 &&
+        .filter((other) => other !== node && (other.matches("[data-ad-blur]") || other.querySelector("[data-ad-blur]") ||
+          other.getBoundingClientRect().height >= 200 &&
           // Another post has several buttons or links. A picture within this post doesn't.
-          other.querySelectorAll('a, button, [role="button"]').length >= 3);
+          other.querySelectorAll('a, button, [role="button"]').length >= 3));
       if (neighbours.length) return node;
     }
     return strict ? null : fallback;
@@ -151,7 +152,24 @@
   const SUGGESTION = /^(suggested( posts?| for you)?|recommended for you|jobs? recommended for you|add to your feed|people you may know.*|people to follow.*|more suggestions.*|popular course.*|try premium.*)$/i;
   const FOLLOW = /^\+?\s*(follow|connect)$/i;
   const REACTED = /\b(likes?|liked|loves?|loved|celebrates?|celebrated|supports?|supported|finds?|found|commented on|reposted|reacted to|shared|replied to .{1,60} on) this\b/i;
+  const THIRD = /(^|[·•])\s*3rd\s*\+?(\s*degree.*)?$/i;
   const CONNECTION = /[·•]\s*(1st|you)\b/i;
+
+  // The post whose top lines contain this label, if it hasn't been dealt with.
+  function headerOwner(label) {
+    if (label.closest("[data-ad-blur]")) return null;
+    const post = postAround(label, true);
+    if (!post || post.querySelector("[data-ad-blur]")) return null;
+    return label.getBoundingClientRect().top - post.getBoundingClientRect().top <= 150 ? post : null;
+  }
+
+  // Only what comes before the label, so the post's own words don't count.
+  function textBefore(label, post) {
+    const range = document.createRange();
+    range.setStart(post, 0);
+    range.setEndBefore(label);
+    return clean(range.toString());
+  }
 
   function removeStrangers() {
     for (const label of findTexts((text) => SUGGESTION.test(clean(text)))) {
@@ -159,17 +177,17 @@
       const post = postAround(label, true);
       if (post && inHeader(label, post) && !post.querySelector("[data-ad-blur]")) handle(post, "Suggestion");
     }
+    // 3rd+ authors go even if a connection reacted to them. A connection's own post that
+    // shares one stays.
+    for (const label of findTexts((text) => THIRD.test(clean(text)))) {
+      const post = headerOwner(label);
+      if (post && !CONNECTION.test(textBefore(label, post))) handle(post, "3rd+ post");
+    }
     // A Follow or Connect button at the top means it's from someone you don't follow.
     for (const label of findTexts((text) => FOLLOW.test(clean(text)))) {
-      if (label.closest("[data-ad-blur]")) continue;
-      const post = postAround(label, true);
-      if (!post || post.querySelector("[data-ad-blur]")) continue;
-      if (label.getBoundingClientRect().top - post.getBoundingClientRect().top > 150) continue;
-      // Only what comes before the button, so the post's own words don't count.
-      const range = document.createRange();
-      range.setStart(post, 0);
-      range.setEndBefore(label);
-      const top = clean(range.toString());
+      const post = headerOwner(label);
+      if (!post) continue;
+      const top = textBefore(label, post);
       if (REACTED.test(top) || CONNECTION.test(top)) continue;
       handle(post, "Post from someone you don't follow");
     }

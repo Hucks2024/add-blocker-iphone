@@ -146,7 +146,7 @@ private struct SettingsView: View {
                 } header: {
                     Text("LinkedIn feed")
                 } footer: {
-                    Text("Shows people and pages you follow, and posts your connections liked, commented on or reposted. Works when LinkedIn is in English.")
+                    Text("Shows people and pages you follow, and posts your connections liked, commented on or reposted. Posts by 3rd+ people are always left out. Works when LinkedIn is in English.")
                 }
                 Section {
                     Button("Sign out of both", role: .destructive) { confirmSignOut = true }

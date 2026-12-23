@@ -41,7 +41,7 @@ const PAGES = {
     await page.evaluate((html) => { document.querySelector("main").innerHTML = html; }, posts.map(wrap).join(""));
     await page.waitForTimeout(500);
     for (const [i, [kind]] of posts.entries()) {
-      const blurred = await page.locator(`#p${i} [data-ad-blur="on"]`).count();
+      const blurred = await page.locator(`#p${i}[data-ad-blur="on"], #p${i} [data-ad-blur="on"]`).count();
       check((blurred > 0) === (kind === "ad") || (url.includes("facebook") && i === 3 && blurred === 1), `${url} post ${i} (${kind})`);
     }
     const first = page.locator('[data-ad-blur="on"]').first();
@@ -79,19 +79,24 @@ const PAGES = {
   page = await opened("https://www.linkedin.com/feed/", `<div data-urn="urn:li:activity:1" id="ad"><p>Promoted</p></div>`);
   check(!(await page.locator("#ad").isVisible()), "remove mode hides a LinkedIn ad");
   // LinkedIn's feed, kept to people you know. Laid out like the feed on an iPhone.
-  const feedPost = (id, top, follow, body = "Some words") => `<div id="${id}"><div><div style="display:contents">
+  const feedPost = (id, top, follow, body = "Some words", degree = follow ? "2nd" : "1st") => `<div id="${id}"><div><div style="display:contents">
     ${top ? `<div style="height:40px">${top}</div>` : ""}
-    <div style="height:70px"><b>Name</b> <span>${follow ? "• 2nd" : "• 1st"}</span>${follow ? "<button><span>Follow</span></button>" : ""}</div>
+    <div style="height:70px"><b>Name</b> <span>• ${degree}</span>${follow ? "<button><span>Follow</span></button>" : ""}</div>
     <p>${body}</p><div style="height:260px">picture</div><button>Like</button><button>Comment</button><button>Send</button></div></div></div>`;
   const feed = `<div>` + feedPost("friend", "", false) + feedPost("liked", "<b>Sam</b> likes this", true) +
     feedPost("commented", "<b>Sam</b> commented on this", true) + feedPost("stranger", "", true, "Everyone loves this") +
     feedPost("suggested", "Suggested", true) + feedPost("friend2", "", false, "Follow your dreams <a>Follow</a>") +
+    feedPost("third", "", false, "Hello", "3rd+") + feedPost("thirdLiked", "<b>Sam</b> likes this", true, "Hello", "3rd+") +
+    feedPost("shared", "", false, "<b>Someone</b> <span>• 3rd+</span>") +
     feedPost("promoted", "Promoted", false) + `</div>`;
   page = await opened("https://www.linkedin.com/feed/", feed, ", networkOnly: true");
-  for (const id of ["friend", "liked", "commented", "friend2"]) check(await page.locator("#" + id).isVisible(), `network only keeps ${id}`);
-  for (const id of ["stranger", "suggested", "promoted"]) check(!(await page.locator("#" + id).isVisible()), `network only removes ${id}`);
+  for (const id of ["friend", "liked", "commented", "friend2", "shared"]) check(await page.locator("#" + id).isVisible(), `network only keeps ${id}`);
+  for (const id of ["stranger", "suggested", "promoted", "third", "thirdLiked"]) check(!(await page.locator("#" + id).isVisible()), `network only removes ${id}`);
   page = await opened("https://www.linkedin.com/feed/", feed);
   check(await page.locator("#stranger").isVisible(), "strangers stay when the option is off");
+  const strangers = ["s1", "s2", "s3"].map((id) => feedPost(id, "", true)).join("");
+  page = await opened("https://www.linkedin.com/feed/", `<div>${strangers}</div>`, ", networkOnly: true");
+  check((await page.locator("#s1:visible, #s2:visible, #s3:visible").count()) === 0, "network only removes a run of strangers");
   await browser.close();
   process.exit(failed ? 1 : 0);
 })();
