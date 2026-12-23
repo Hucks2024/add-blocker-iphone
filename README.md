@@ -63,9 +63,9 @@ It has only been tested on made-up pages, not the real sites. It looks for label
 The `Feeds` app shows Instagram's and LinkedIn's websites in one app, with adverts removed. You
 sign in on their own pages inside it, and it doesn't read, save or send your password.
 
-To install it, follow the steps below with a Mac, with these changes: choose **Feeds** at the top
-of the Xcode window before you press Run, choose your team for the **Feeds** target, and skip
-step 6.
+With a paid Apple Developer account, you can install it without a Mac: see
+[TESTFLIGHT.md](TESTFLIGHT.md). With a Mac, follow the steps below, but choose your team for the
+**Feeds** target, choose **Feeds** at the top of the window before you press Run, and skip step 6.
 
 - These are the websites, so there are no notifications and some app features are missing.
 - "Continue with Google" may refuse to work inside it. Use your email and password.
@@ -80,8 +80,8 @@ stops opening after 7 days until you press Run again. A paid Apple Developer acc
 extends that to a year.
 
 1. Open `AdBlocker.xcodeproj` in Xcode.
-2. Open `Config/Settings.xcconfig` and change `com.example.my-ad-blocker` to something
-   unique, such as `com.yourname.adblocker`.
+2. Open `Config/Settings.xcconfig` and change both IDs to something unique,
+   such as `com.yourname.adblocker`, if you copied this project.
 3. In Xcode's settings, open the Accounts tab and add your Apple Account.
 4. Click the blue AdBlocker project, then **Signing & Capabilities**. Choose your team for
    **both** targets: AdBlocker and ContentBlocker.

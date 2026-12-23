@@ -63,10 +63,12 @@ feeds.build_configurations.each do |c|
   c.build_settings.delete('ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME')
   c.build_settings.merge!(common,
     'ASSETCATALOG_COMPILER_APPICON_NAME' => 'AppIcon',
-    'PRODUCT_BUNDLE_IDENTIFIER' => '$(APP_BUNDLE_ID).feeds',
+    'PRODUCT_BUNDLE_IDENTIFIER' => '$(FEEDS_BUNDLE_ID)',
     'LD_RUNPATH_SEARCH_PATHS' => ['$(inherited)', '@executable_path/Frameworks'],
     'TARGETED_DEVICE_FAMILY' => '1',
     'INFOPLIST_KEY_CFBundleDisplayName' => 'Feeds',
+    # Only uses the iPhone's own HTTPS, so Apple's export question doesn't apply.
+    'INFOPLIST_KEY_ITSAppUsesNonExemptEncryption' => 'NO',
     'INFOPLIST_KEY_NSCameraUsageDescription' => 'To take photos and videos for posts and stories.',
     'INFOPLIST_KEY_NSMicrophoneUsageDescription' => 'To record sound with your videos.',
     'INFOPLIST_KEY_UILaunchScreen_Generation' => 'YES',

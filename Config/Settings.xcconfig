@@ -1,3 +1,4 @@
-// The only setting you should need to change.
-// Must be unique to you: lowercase letters, numbers, dots and hyphens.
-APP_BUNDLE_ID = com.example.my-ad-blocker
+// Each app's unique ID. If you copy this project, change both to something of your own:
+// lowercase letters, numbers, dots and hyphens.
+APP_BUNDLE_ID = io.github.hucks2024.adblocker
+FEEDS_BUNDLE_ID = io.github.hucks2024.feeds
