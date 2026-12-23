@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blur Ads
 // @description  Blurs sponsored posts on Facebook, Instagram and LinkedIn. Tap one to show it.
-// @version      1.1
+// @version      1.2
 // @match        https://*.facebook.com/*
 // @match        https://*.instagram.com/*
 // @match        https://*.linkedin.com/*
@@ -35,12 +35,26 @@
   const AD_MARK = 'a[href*="/ads/about"], a[href*="facebook.com/ads/"], [data-sponsored-tracking-url], ' +
     '[data-is-sponsored], [componentkey*="urn:li:sponsored"]';
 
+  // Two layers: the post's contents are blurred, and a frosted cover goes over all of it.
   const CSS = `
-    [data-ad-blur="on"] { position: relative !important; overflow: hidden !important; cursor: pointer; }
-    [data-ad-blur="on"] > * { filter: blur(24px) !important; pointer-events: none !important; }
+    [data-ad-blur="on"] {
+      position: relative !important; isolation: isolate !important;
+      overflow: hidden !important; cursor: pointer;
+    }
+    [data-ad-blur="on"] > * { pointer-events: none !important; }
+    [data-ad-blur="on"] [data-ad-blur-part] { filter: blur(30px) !important; }
+    [data-ad-blur="on"]::before {
+      content: "" !important; display: block !important; position: absolute !important;
+      inset: 0 !important; width: auto !important; height: auto !important; margin: 0 !important;
+      z-index: 2147483646 !important; opacity: 1 !important;
+      background: rgba(235, 235, 235, 0.4) !important;
+      -webkit-backdrop-filter: blur(40px) !important; backdrop-filter: blur(40px) !important;
+    }
     [data-ad-blur="on"]::after {
-      content: "Advert blurred. Tap to show."; position: absolute; z-index: 9999;
-      top: 50%; left: 50%; transform: translate(-50%, -50%); white-space: nowrap;
+      content: "Advert blurred. Tap to show." !important; display: block !important;
+      position: absolute !important; z-index: 2147483647 !important;
+      inset: 50% auto auto 50% !important; width: auto !important; height: auto !important;
+      transform: translate(-50%, -50%) !important; white-space: nowrap;
       padding: 10px 16px; border-radius: 20px; background: #000c; color: #fff;
       font: 600 15px -apple-system, sans-serif; pointer-events: none;
     }`;
@@ -107,8 +121,18 @@
     return found;
   }
 
+  // Browsers ignore a blur on "display: contents" wrappers, which LinkedIn appears to use,
+  // so this looks inside those for the elements that are really drawn.
+  function markParts(parent) {
+    for (const child of parent.children) {
+      if (getComputedStyle(child).display === "contents") markParts(child);
+      else child.dataset.adBlurPart = "";
+    }
+  }
+
   function blur(post) {
     post.dataset.adBlur = "on";
+    markParts(post);
     hushVideos(post);
     count += 1;
     showStatus();
@@ -133,7 +157,10 @@
   function scan() {
     if (!document.body) return;
     if (!style.isConnected) document.head?.append(style);
-    for (const post of document.querySelectorAll('[data-ad-blur="on"]')) hushVideos(post);
+    for (const post of document.querySelectorAll('[data-ad-blur="on"]')) {
+      markParts(post);
+      hushVideos(post);
+    }
     for (const post of document.querySelectorAll(posts)) {
       if (post.closest("[data-ad-blur]") || post.querySelector("[data-ad-blur]")) continue;
       if (post.getBoundingClientRect().height <= innerHeight * 3 && isAd(post)) blur(post);
