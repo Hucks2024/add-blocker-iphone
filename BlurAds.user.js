@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blur Ads
 // @description  Blurs sponsored posts on Facebook, Instagram and LinkedIn. Tap one to show it.
-// @version      1.5
+// @version      1.6
 // @match        https://*.facebook.com/*
 // @match        https://*.instagram.com/*
 // @match        https://*.linkedin.com/*
@@ -28,8 +28,10 @@
 
   // Stories and reels fill the screen, so removing one would leave a blank page.
   const fullScreen = () => /^\/(stories|reels?)\b/.test(location.pathname);
-  // On LinkedIn, only the feed has promoted posts. Jobs and messages use the same words.
-  const active = () => site !== "linkedin.com" || /^\/(feed\b.*)?$/.test(location.pathname);
+  // These LinkedIn pages use the same words for things that aren't posts. Everything else is
+  // treated as the feed, because its address varies.
+  const active = () => site !== "linkedin.com" ||
+    !/\/(jobs|messaging|mynetwork|notifications|in|company|school|search|settings|mypreferences|login|checkpoint)(\/|$)/.test(location.pathname);
 
   // The label must be the whole text of an element, so a post that only mentions
   // "sponsored" isn't blurred.
@@ -158,7 +160,12 @@
   // The post whose top lines contain this label, if it hasn't been dealt with.
   function headerOwner(label) {
     if (label.closest("[data-ad-blur]")) return null;
-    const post = postAround(label, true);
+    let post = postAround(label, true);
+    if (!post) {
+      const marked = label.closest(posts);
+      const height = marked?.getBoundingClientRect().height;
+      if (height >= 200 && height <= innerHeight * 3) post = marked;
+    }
     if (!post || post.querySelector("[data-ad-blur]")) return null;
     return label.getBoundingClientRect().top - post.getBoundingClientRect().top <= 150 ? post : null;
   }
@@ -197,7 +204,8 @@
     post.dataset.adBlurLabel = `${what} blurred. Tap to show.`;
     const remove = options.remove && !fullScreen();
     post.dataset.adBlur = remove ? "removed" : "on";
-    if (!remove) markParts(post);
+    if (remove) post.style.setProperty("display", "none", "important");
+    else markParts(post);
     hushVideos(post);
     count += 1;
     showStatus();
@@ -205,6 +213,7 @@
 
   // A short message, so it's clear whether the script is running.
   let count = 0;
+  const started = Date.now();
   let hideTimer;
   const status = document.createElement("div");
   status.id = "blur-ads-status";
@@ -213,7 +222,9 @@
     "font:600 14px -apple-system,sans-serif;pointer-events:none";
   function showStatus() {
     if (window !== window.top || !options.showStatus) return;
-    status.textContent = `Blur Ads is on: ${count} ${options.remove ? "removed" : "blurred"}`;
+    // The Feeds app only shows it as a page opens, to confirm the filter is working.
+    if (options.showStatus === "start" && Date.now() - started > 10000) return;
+    status.textContent = `${options.showStatus === "start" ? "Filter" : "Blur Ads"} is on: ${count} ${options.remove ? "removed" : "blurred"}`;
     document.documentElement.append(status);
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => status.remove(), 5000);

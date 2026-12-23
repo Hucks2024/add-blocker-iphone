@@ -82,7 +82,7 @@ final class FeedPage: NSObject, ObservableObject {
             return
         }
         let settings = "globalThis.blurAdsOptions = { remove: \(options.removeAds), "
-            + "networkOnly: \(options.networkOnly), showStatus: false };\n"
+            + "networkOnly: \(options.networkOnly), showStatus: \"start\" };\n"
         for source in [Self.appStyle, settings + adScript] {
             // A separate world, so the site's own code can't see or change these scripts.
             controller.addUserScript(WKUserScript(

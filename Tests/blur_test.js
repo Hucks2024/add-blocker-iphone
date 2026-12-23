@@ -94,6 +94,9 @@ const PAGES = {
   for (const id of ["stranger", "suggested", "promoted", "third", "thirdLiked"]) check(!(await page.locator("#" + id).isVisible()), `network only removes ${id}`);
   page = await opened("https://www.linkedin.com/feed/", feed);
   check(await page.locator("#stranger").isVisible(), "strangers stay when the option is off");
+  // An address seen on LinkedIn's phone site, rather than /feed/.
+  page = await opened("https://www.linkedin.com/mwlite/feed", feed, ", networkOnly: true");
+  check(!(await page.locator("#third").isVisible()) && await page.locator("#friend").isVisible(), "works at other feed addresses");
   const strangers = ["s1", "s2", "s3"].map((id) => feedPost(id, "", true)).join("");
   page = await opened("https://www.linkedin.com/feed/", `<div>${strangers}</div>`, ", networkOnly: true");
   check((await page.locator("#s1:visible, #s2:visible, #s3:visible").count()) === 0, "network only removes a run of strangers");
