@@ -1,6 +1,13 @@
 import UIKit
 import WebKit
 
+struct FeedOptions: Equatable {
+    /// Removes adverts, rather than blurring them.
+    var removeAds = true
+    /// Keeps LinkedIn's feed to people you follow and what your connections react to.
+    var networkOnly = true
+}
+
 /// One site's web page. It stays loaded while the other tab is showing.
 @MainActor
 final class FeedPage: NSObject, ObservableObject {
@@ -22,7 +29,7 @@ final class FeedPage: NSObject, ObservableObject {
     })();
     """
 
-    init(site: Site, removeAds: Bool) {
+    init(site: Site, options: FeedOptions) {
         self.site = site
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
@@ -43,7 +50,7 @@ final class FeedPage: NSObject, ObservableObject {
         refresh.addTarget(self, action: #selector(pulledToRefresh), for: .valueChanged)
         webView.scrollView.refreshControl = refresh
 
-        setScripts(removeAds: removeAds)
+        setScripts(options)
         goHome()
     }
 
@@ -56,8 +63,8 @@ final class FeedPage: NSObject, ObservableObject {
         webView.scrollView.setContentOffset(.zero, animated: true)
     }
 
-    func setRemoveAds(_ removeAds: Bool) {
-        setScripts(removeAds: removeAds)
+    func apply(_ options: FeedOptions) {
+        setScripts(options)
         webView.reload()
     }
 
@@ -65,7 +72,7 @@ final class FeedPage: NSObject, ObservableObject {
         if webView.url == nil { goHome() } else { webView.reload() }
     }
 
-    private func setScripts(removeAds: Bool) {
+    private func setScripts(_ options: FeedOptions) {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         guard let url = Bundle.main.url(forResource: "BlurAds.user", withExtension: "js"),
@@ -74,8 +81,9 @@ final class FeedPage: NSObject, ObservableObject {
             assertionFailure("BlurAds.user.js is missing from the app")
             return
         }
-        let options = "globalThis.blurAdsOptions = { remove: \(removeAds), showStatus: false };\n"
-        for source in [Self.appStyle, options + adScript] {
+        let settings = "globalThis.blurAdsOptions = { remove: \(options.removeAds), "
+            + "networkOnly: \(options.networkOnly), showStatus: false };\n"
+        for source in [Self.appStyle, settings + adScript] {
             // A separate world, so the site's own code can't see or change these scripts.
             controller.addUserScript(WKUserScript(
                 source: source, injectionTime: .atDocumentEnd,

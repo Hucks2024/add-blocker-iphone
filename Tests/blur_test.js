@@ -57,11 +57,11 @@ const PAGES = {
     await page.close();
   }
   // As used by the Feeds app: ads are removed, and lookalikes are left alone.
-  const opened = async (url, html) => {
+  const opened = async (url, html, extra = "") => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.route("**/*", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: "<!DOCTYPE html><head></head><body><main>" + html + "</main></body>" }));
     await page.goto(url);
-    await page.evaluate("globalThis.blurAdsOptions = { remove: true, showStatus: false };" + script);
+    await page.evaluate("globalThis.blurAdsOptions = { remove: true, showStatus: false" + extra + " };" + script);
     await page.waitForTimeout(100);
     return page;
   };
@@ -78,6 +78,20 @@ const PAGES = {
   check(await page.locator("#ad").isVisible(), "promoted jobs are left alone");
   page = await opened("https://www.linkedin.com/feed/", `<div data-urn="urn:li:activity:1" id="ad"><p>Promoted</p></div>`);
   check(!(await page.locator("#ad").isVisible()), "remove mode hides a LinkedIn ad");
+  // LinkedIn's feed, kept to people you know. Laid out like the feed on an iPhone.
+  const feedPost = (id, top, follow, body = "Some words") => `<div id="${id}"><div><div style="display:contents">
+    ${top ? `<div style="height:40px">${top}</div>` : ""}
+    <div style="height:70px"><b>Name</b> <span>${follow ? "• 2nd" : "• 1st"}</span>${follow ? "<button><span>Follow</span></button>" : ""}</div>
+    <p>${body}</p><div style="height:260px">picture</div><button>Like</button><button>Comment</button><button>Send</button></div></div></div>`;
+  const feed = `<div>` + feedPost("friend", "", false) + feedPost("liked", "<b>Sam</b> likes this", true) +
+    feedPost("commented", "<b>Sam</b> commented on this", true) + feedPost("stranger", "", true, "Everyone loves this") +
+    feedPost("suggested", "Suggested", true) + feedPost("friend2", "", false, "Follow your dreams <a>Follow</a>") +
+    feedPost("promoted", "Promoted", false) + `</div>`;
+  page = await opened("https://www.linkedin.com/feed/", feed, ", networkOnly: true");
+  for (const id of ["friend", "liked", "commented", "friend2"]) check(await page.locator("#" + id).isVisible(), `network only keeps ${id}`);
+  for (const id of ["stranger", "suggested", "promoted"]) check(!(await page.locator("#" + id).isVisible()), `network only removes ${id}`);
+  page = await opened("https://www.linkedin.com/feed/", feed);
+  check(await page.locator("#stranger").isVisible(), "strangers stay when the option is off");
   await browser.close();
   process.exit(failed ? 1 : 0);
 })();

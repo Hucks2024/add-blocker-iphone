@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blur Ads
 // @description  Blurs sponsored posts on Facebook, Instagram and LinkedIn. Tap one to show it.
-// @version      1.3
+// @version      1.4
 // @match        https://*.facebook.com/*
 // @match        https://*.instagram.com/*
 // @match        https://*.linkedin.com/*
@@ -24,7 +24,7 @@
   const posts = POSTS[site];
 
   // The Feeds app sets these. In Safari, ads are blurred.
-  const options = { remove: false, showStatus: true, ...globalThis.blurAdsOptions };
+  const options = { remove: false, showStatus: true, networkOnly: false, ...globalThis.blurAdsOptions };
 
   // Stories and reels fill the screen, so removing one would leave a blank page.
   const fullScreen = () => /^\/(stories|reels?)\b/.test(location.pathname);
@@ -60,7 +60,7 @@
       -webkit-backdrop-filter: blur(40px) !important; backdrop-filter: blur(40px) !important;
     }
     [data-ad-blur="on"]::after {
-      content: "Advert blurred. Tap to show." !important; display: block !important;
+      content: attr(data-ad-blur-label) !important; display: block !important;
       position: absolute !important; z-index: 2147483647 !important;
       inset: 50% auto auto 50% !important; width: auto !important; height: auto !important;
       transform: translate(-50%, -50%) !important; white-space: nowrap;
@@ -110,7 +110,8 @@
 
   // Finds the post around a label without relying on the site's own markup: the first
   // ancestor that is post-sized and sits beside other large blocks in the feed.
-  function postAround(label) {
+  // With "strict", it returns nothing unless it's sure where the post starts and ends.
+  function postAround(label, strict = false) {
     let fallback = null;
     for (let node = label; node && node !== document.body; node = node.parentElement) {
       const box = node.getBoundingClientRect();
@@ -123,15 +124,15 @@
           other.querySelectorAll('a, button, [role="button"]').length >= 3);
       if (neighbours.length) return node;
     }
-    return fallback;
+    return strict ? null : fallback;
   }
 
-  function findLabels() {
+  function findTexts(matches) {
     const found = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const text = walker.currentNode.nodeValue;
-      if (text.length < 80 && isLabel(text)) found.push(walker.currentNode.parentElement);
+      if (text.length < 80 && matches(text)) found.push(walker.currentNode.parentElement);
     }
     return found;
   }
@@ -145,7 +146,37 @@
     }
   }
 
-  function handle(post) {
+  // LinkedIn's "networkOnly" option keeps the feed to people and pages you follow, and posts
+  // your connections reacted to, commented on or reposted. English only.
+  const SUGGESTION = /^(suggested( posts?| for you)?|recommended for you|jobs? recommended for you|add to your feed|people you may know.*|people to follow.*|more suggestions.*|popular course.*|try premium.*)$/i;
+  const FOLLOW = /^\+?\s*(follow|connect)$/i;
+  const REACTED = /\b(likes?|liked|loves?|loved|celebrates?|celebrated|supports?|supported|finds?|found|commented on|reposted|reacted to|shared|replied to .{1,60} on) this\b/i;
+  const CONNECTION = /[·•]\s*(1st|you)\b/i;
+
+  function removeStrangers() {
+    for (const label of findTexts((text) => SUGGESTION.test(clean(text)))) {
+      if (label.closest("[data-ad-blur]")) continue;
+      const post = postAround(label, true);
+      if (post && inHeader(label, post) && !post.querySelector("[data-ad-blur]")) handle(post, "Suggestion");
+    }
+    // A Follow or Connect button at the top means it's from someone you don't follow.
+    for (const label of findTexts((text) => FOLLOW.test(clean(text)))) {
+      if (label.closest("[data-ad-blur]")) continue;
+      const post = postAround(label, true);
+      if (!post || post.querySelector("[data-ad-blur]")) continue;
+      if (label.getBoundingClientRect().top - post.getBoundingClientRect().top > 150) continue;
+      // Only what comes before the button, so the post's own words don't count.
+      const range = document.createRange();
+      range.setStart(post, 0);
+      range.setEndBefore(label);
+      const top = clean(range.toString());
+      if (REACTED.test(top) || CONNECTION.test(top)) continue;
+      handle(post, "Post from someone you don't follow");
+    }
+  }
+
+  function handle(post, what = "Advert") {
+    post.dataset.adBlurLabel = `${what} blurred. Tap to show.`;
     const remove = options.remove && !fullScreen();
     post.dataset.adBlur = remove ? "removed" : "on";
     if (!remove) markParts(post);
@@ -182,11 +213,12 @@
       if (post.getBoundingClientRect().height <= innerHeight * 3 && isAd(post)) handle(post);
     }
     // Catches ads whose post isn't marked up in a way listed in POSTS.
-    for (const label of findLabels()) {
+    for (const label of findTexts(isLabel)) {
       if (label.closest(`[data-ad-blur], [role="article"] [role="article"]`)) continue;
       const post = postAround(label);
       if (post && inHeader(label, post) && !post.querySelector("[data-ad-blur]")) handle(post);
     }
+    if (options.networkOnly && site === "linkedin.com") removeStrangers();
   }
 
   document.addEventListener("click", (event) => {

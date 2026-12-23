@@ -67,6 +67,8 @@ With a paid Apple Developer account, you can install it without a Mac: see
 [TESTFLIGHT.md](TESTFLIGHT.md). With a Mac, follow the steps below, but choose your team for the
 **Feeds** target, choose **Feeds** at the top of the window before you press Run, and skip step 6.
 
+- LinkedIn's feed is kept to people and pages you follow, and posts your connections reacted to.
+  You can turn that off in the app's settings.
 - These are the websites, so there are no notifications and some app features are missing.
 - "Continue with Google" may refuse to work inside it. Use your email and password.
 - Adverts in stories and reels are blurred, not removed. Some adverts may be missed.

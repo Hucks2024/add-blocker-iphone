@@ -4,14 +4,18 @@ import WebKit
 struct FeedsView: View {
     @AppStorage("site") private var site = Site.instagram
     @AppStorage("removeAds") private var removeAds = true
+    @AppStorage("networkOnly") private var networkOnly = true
     @StateObject private var instagram: FeedPage
     @StateObject private var linkedIn: FeedPage
     @State private var showSettings = false
 
     init() {
-        let removeAds = UserDefaults.standard.object(forKey: "removeAds") as? Bool ?? true
-        _instagram = StateObject(wrappedValue: FeedPage(site: .instagram, removeAds: removeAds))
-        _linkedIn = StateObject(wrappedValue: FeedPage(site: .linkedIn, removeAds: removeAds))
+        let saved = UserDefaults.standard
+        let options = FeedOptions(
+            removeAds: saved.object(forKey: "removeAds") as? Bool ?? true,
+            networkOnly: saved.object(forKey: "networkOnly") as? Bool ?? true)
+        _instagram = StateObject(wrappedValue: FeedPage(site: .instagram, options: options))
+        _linkedIn = StateObject(wrappedValue: FeedPage(site: .linkedIn, options: options))
     }
 
     private func page(for site: Site) -> FeedPage {
@@ -32,14 +36,18 @@ struct FeedsView: View {
         }
         .background(Color(.systemBackground))
         .sheet(isPresented: $showSettings) {
-            SettingsView(removeAds: $removeAds) {
+            SettingsView(removeAds: $removeAds, networkOnly: $networkOnly) {
                 instagram.goHome()
                 linkedIn.goHome()
             }
         }
         .onChange(of: removeAds) { value in
-            instagram.setRemoveAds(value)
-            linkedIn.setRemoveAds(value)
+            let options = FeedOptions(removeAds: value, networkOnly: networkOnly)
+            instagram.apply(options)
+            linkedIn.apply(options)
+        }
+        .onChange(of: networkOnly) { value in
+            linkedIn.apply(FeedOptions(removeAds: removeAds, networkOnly: value))
         }
     }
 
@@ -113,6 +121,7 @@ private struct WebView: UIViewRepresentable {
 
 private struct SettingsView: View {
     @Binding var removeAds: Bool
+    @Binding var networkOnly: Bool
     let afterSignOut: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -131,6 +140,13 @@ private struct SettingsView: View {
                     Text("Adverts")
                 } footer: {
                     Text("Adverts in stories and reels are always blurred. If a normal post goes missing, choose Blur to see what was caught.")
+                }
+                Section {
+                    Toggle("Only my network", isOn: $networkOnly)
+                } header: {
+                    Text("LinkedIn feed")
+                } footer: {
+                    Text("Shows people and pages you follow, and posts your connections liked, commented on or reposted. Works when LinkedIn is in English.")
                 }
                 Section {
                     Button("Sign out of both", role: .destructive) { confirmSignOut = true }
