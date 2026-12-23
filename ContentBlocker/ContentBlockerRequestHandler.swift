@@ -4,11 +4,10 @@ import Foundation
 final class ContentBlockerRequestHandler: NSObject, NSExtensionRequestHandling {
     func beginRequest(with context: NSExtensionContext) {
         do {
-            guard let listURL = Bundle.main.url(forResource: "filters", withExtension: "json") else {
-                throw CocoaError(.fileNoSuchFile)
-            }
-            let lists = try JSONDecoder().decode(FilterLists.self, from: Data(contentsOf: listURL))
-            let rules = RuleBuilder.rules(lists: lists, settings: SettingsStore.load())
+            let rules = RuleBuilder.rules(
+                lists: try load(FilterLists.self, from: "filters"),
+                easyList: try load(EasyList.self, from: "easylist"),
+                settings: SettingsStore.load())
 
             let output = FileManager.default.temporaryDirectory
                 .appendingPathComponent("blockerList.json")
@@ -23,5 +22,12 @@ final class ContentBlockerRequestHandler: NSObject, NSExtensionRequestHandling {
         } catch {
             context.cancelRequest(withError: error)
         }
+    }
+
+    private func load<T: Decodable>(_ type: T.Type, from name: String) throws -> T {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try JSONDecoder().decode(type, from: Data(contentsOf: url))
     }
 }

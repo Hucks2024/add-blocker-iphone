@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "02C306CC36EF0740188F407D"
+               BlueprintIdentifier = "1CE0B6F9AFA5BA1C9D6F8A32"
                BuildableName = "AdBlocker.app"
                BlueprintName = "AdBlocker"
                ReferencedContainer = "container:AdBlocker.xcodeproj">

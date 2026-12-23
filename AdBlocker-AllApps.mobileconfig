@@ -10,6 +10,8 @@
 	<string>io.github.hucks2024.add-blocker-iphone</string>
 	<key>PayloadUUID</key>
 	<string>B2572C61-CB11-4007-9D72-F86C3557B802</string>
+	<key>PayloadScope</key>
+	<string>System</string>
 	<key>PayloadDisplayName</key>
 	<string>Ad Blocker (all apps)</string>
 	<key>PayloadDescription</key>

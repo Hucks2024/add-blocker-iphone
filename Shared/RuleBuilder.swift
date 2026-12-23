@@ -12,6 +12,20 @@ struct FilterLists: Codable {
     var cookieBanners: Category
 }
 
+/// The larger lists in easylist.json, made by scripts/update_lists.py.
+struct EasyList: Codable {
+    struct Exception: Codable {
+        var urlFilter: String
+        /// Sites the exception applies to, or nil for every site.
+        var sites: [String]?
+    }
+    var ads: [String]
+    var trackers: [String]
+    var selectors: [String]
+    var noHidingSites: [String]
+    var exceptions: [Exception]
+}
+
 /// One rule in Safari's content blocker format.
 struct Rule: Codable, Equatable {
     struct Trigger: Codable, Equatable {
@@ -33,27 +47,45 @@ struct Rule: Codable, Equatable {
 }
 
 enum RuleBuilder {
-    static func rules(lists: FilterLists, settings: BlockerSettings) -> [Rule] {
+    static func rules(lists: FilterLists, easyList: EasyList, settings: BlockerSettings) -> [Rule] {
         var categories: [FilterLists.Category] = []
         if settings.blockAds { categories.append(lists.ads) }
         if settings.blockTrackers { categories.append(lists.trackers) }
         if settings.hideCookieBanners { categories.append(lists.cookieBanners) }
 
         var rules: [Rule] = []
+
+        // Hiding comes first, so sites that break without their ad boxes can opt out
+        // without also switching off the blocking rules below.
+        if settings.blockAds {
+            for start in stride(from: 0, to: easyList.selectors.count, by: 200) {
+                let group = easyList.selectors[start..<min(start + 200, easyList.selectors.count)]
+                rules.append(hide(group.joined(separator: ",")))
+            }
+            rules.append(ignorePrevious(on: easyList.noHidingSites))
+        }
+
         for category in categories {
             rules += category.domains.map(blockDomain)
             rules += category.urlFilters.map(block)
             // Separate rules, so one selector can't disable the others.
             rules += category.selectors.map(hide)
         }
+        var domains = Set<String>()
+        if settings.blockAds { domains.formUnion(easyList.ads) }
+        if settings.blockTrackers { domains.formUnion(easyList.trackers) }
+        for category in categories { domains.subtract(category.domains) }
+        rules += domains.sorted().map(blockDomain)
+        if !domains.isEmpty {
+            rules += easyList.exceptions.map { ignorePrevious(on: $0.sites, filter: $0.urlFilter) }
+        }
+
         rules += settings.blockedDomains.compactMap(Domain.normalize).map(blockDomain)
 
         // Must come last: it cancels every rule before it on these sites.
         let allowed = settings.allowedSites.compactMap(Domain.normalize)
         if !allowed.isEmpty {
-            rules.append(Rule(
-                trigger: .init(urlFilter: ".*", ifDomain: allowed.map { "*" + $0 }),
-                action: .init(type: "ignore-previous-rules")))
+            rules.append(ignorePrevious(on: allowed))
         }
 
         // Safari rejects an empty list, so use a rule that never matches.
@@ -71,6 +103,11 @@ enum RuleBuilder {
     private static func block(_ filter: String) -> Rule {
         Rule(trigger: .init(urlFilter: filter, loadType: ["third-party"]),
              action: .init(type: "block"))
+    }
+
+    private static func ignorePrevious(on sites: [String]?, filter: String = ".*") -> Rule {
+        Rule(trigger: .init(urlFilter: filter, ifDomain: sites?.map { "*" + $0 }),
+             action: .init(type: "ignore-previous-rules"))
     }
 
     private static func hide(_ selector: String) -> Rule {

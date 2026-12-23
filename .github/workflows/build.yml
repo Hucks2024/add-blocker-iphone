@@ -9,20 +9,37 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  rules:
+    name: Test the blocking rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Test the rule code
+        run: |
+          mkdir -p .build
+          swiftc -O -swift-version 5 Shared/*.swift Tests/main.swift -o .build/rule_tests
+          .build/rule_tests ContentBlocker .build
+
+      - name: Test the rules in WebKit
+        env:
+          # The runner blocks WebKit's own sandbox. The test only loads local pages.
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: 1
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gir1.2-webkit2-4.1 python3-gi xvfb
+          xvfb-run -a /usr/bin/python3 Tests/webkit_test.py .build
+
+  app:
+    name: Build the app
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
-      - name: Test the rules
-        run: |
-          mkdir -p .build
-          swiftc -swift-version 5 Shared/*.swift Tests/main.swift -o .build/rule_tests
-          .build/rule_tests ContentBlocker/filters.json .build
-
       # Unsigned: this checks that the app compiles, not that it can be installed.
-      - name: Build the app
+      - name: Build
         run: |
           xcodebuild -version
           xcodebuild build \
@@ -34,4 +51,5 @@ jobs:
         run: |
           extension=.build/xcode/Build/Products/Release-iphoneos/AdBlocker.app/PlugIns/ContentBlocker.appex
           test -f "$extension/filters.json"
+          test -f "$extension/easylist.json"
           plutil -p "$extension/Info.plist"

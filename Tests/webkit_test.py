@@ -17,14 +17,18 @@ RESOURCES = {
     "ad-root": "http://doubleclick.net/a.js",
     "tracker": "http://www.google-analytics.com/a.js",
     "fb-pixel": "http://www.facebook.com/tr?id=1",
+    "easylist-ad": "http://cdn.assoc-amazon.com/a.js",
+    "easylist-tracker": "http://x.adobetarget.com/a.js",
+    "exception": "http://munchkin.marketo.net/munchkin.js",
     "custom": "http://cdn.custom.test/a.js",
     "lookalike": "http://notdoubleclick.net/a.js",
     "in-path": "http://cdn.test/doubleclick.net/a.js",
     "normal": "http://cdn.test/a.js",
 }
-BODY = "".join(f'<script src="{u}"></script>' for u in RESOURCES.values()) + (
-    '<ins class="adsbygoogle" id="slot">x</ins><div id="cookie-notice">x</div><p id="text">x</p>'
-    '<script>onload=()=>{document.title=["slot","cookie-notice","text"].filter('
+BODY = "<!DOCTYPE html>" + "".join(f'<script src="{u}"></script>' for u in RESOURCES.values()) + (
+    '<ins class="adsbygoogle" id="slot">x</ins><div id="cookie-notice">x</div>'
+    '<div class="adsBot" id="box">x</div><p id="text">x</p>'
+    '<script>onload=()=>{document.title=["slot","cookie-notice","box","text"].filter('
     'i=>getComputedStyle(document.getElementById(i)).display=="none").join()+"|done"}</script>')
 
 
@@ -88,14 +92,16 @@ def load(rules, site):
     return {n for n, u in RESOURCES.items() if u not in seen}, hidden
 
 
-ADS = {"ad", "ad-root", "tracker", "fb-pixel"}
+ADS = {"ad", "ad-root", "tracker", "fb-pixel", "easylist-ad", "easylist-tracker", "exception"}
 CASES = [
     ("no rules", None, "news.test", set(), set()),
-    ("default", "default", "news.test", ADS, {"slot"}),
-    ("custom", "custom", "news.test", ADS | {"custom"}, {"slot", "cookie-notice"}),
+    ("default", "default", "news.test", ADS, {"slot", "box"}),
+    ("EasyList exception for a site", "default", "www.telus.com", ADS - {"exception"}, {"slot", "box"}),
+    ("site that opts out of hiding", "default", "discord.com", ADS, {"slot"}),
+    ("custom", "custom", "news.test", ADS | {"custom"}, {"slot", "box", "cookie-notice"}),
     ("allowed site", "custom", "allowed.test", set(), set()),
     ("allowed subdomain", "custom", "m.allowed.test", set(), set()),
-    ("site ending in allowed name", "custom", "notallowed.test", ADS | {"custom"}, {"slot", "cookie-notice"}),
+    ("site ending in allowed name", "custom", "notallowed.test", ADS | {"custom"}, {"slot", "box", "cookie-notice"}),
     ("everything off", "off", "news.test", set(), set()),
 ]
 failed = False

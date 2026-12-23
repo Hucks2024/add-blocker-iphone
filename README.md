@@ -9,19 +9,51 @@ from its own servers (such as YouTube's) will still get through.
 
 ## Block ads in all apps (no Mac needed)
 
-`AdBlocker-AllApps.mobileconfig` is an iPhone settings profile that uses AdGuard's public DNS
-service to block known ad and tracking servers in every app.
+These iPhone settings profiles block known ad and tracking servers in every app, on both
+Wi-Fi and mobile data. Install **one**:
+
+| File | Service | Ad and tracker addresses blocked* |
+|---|---|---|
+| `AdBlocker-Strong.mobileconfig` | Control D with the HaGeZi Pro++ list | 68 of 70 |
+| `AdBlocker-AllApps.mobileconfig` | AdGuard | 57 of 70 |
+
+*Tested against the live services on 23 December 2026 with a hand-picked set. Neither blocked
+any of 62 everyday addresses, such as banks, shops and messaging. The strong one is still more
+likely to break something, so switch to the AdGuard one if an app stops working.
 
 1. Save the file to the Files app on your iPhone and tap it.
-2. Open Settings → General → VPN & Device Management, tap **Ad Blocker (all apps)** and
-   install it. It says "Not Signed" because it's homemade.
+2. Within 8 minutes, open Settings → General → VPN & Device Management, tap the downloaded
+   profile and install it. It says "Not Signed" because it's homemade.
+3. On iOS 27, also turn off Settings → Wi-Fi → Connectivity Assist, which may let ads through.
 
-It can't block ads that come from the same servers as the content, such as those in YouTube,
-Instagram, Facebook and TikTok. Some apps may show an empty space where an ad was, and
-rewarded ads in games may stop working. A VPN or iCloud Private Relay can bypass it.
+**To pause it**, go to Settings → General → VPN & Device Management → DNS and choose
+Automatic. Do this if a hotel or café Wi-Fi sign-in page won't open. **To remove it**, delete
+the profile on the same screen.
 
-AdGuard receives the names of the sites and servers your iPhone looks up, but not the pages
-you view or what you type. To turn blocking off, remove the profile on the same settings screen.
+**What it can't do**
+- Block ads that come from the same servers as the content, such as those in YouTube,
+  Instagram, Facebook and TikTok.
+- Work alongside most VPNs, which replace it. iCloud Private Relay may bypass it.
+- Open sponsored links. The "Sponsored" results at the top of Google may not load when
+  tapped. Ordinary results aren't affected.
+
+The service you choose receives the names of the sites and servers your iPhone looks up, but
+not the pages you view or what you type.
+
+## Blur ads on Facebook, Instagram and LinkedIn (no Mac needed)
+
+`BlurAds.user.js` blurs sponsored posts on these websites in Safari. Tap one to show it. It
+can't change the Facebook, Instagram or LinkedIn **apps**, because iPhones keep apps separate.
+
+1. Install the free **Userscripts** app from the App Store, open it and choose a folder.
+2. In the Files app, save `BlurAds.user.js` into that folder.
+3. In Settings → Apps → Safari → Extensions, turn on Userscripts and allow it on
+   facebook.com, instagram.com and linkedin.com.
+4. Open those sites in Safari instead of their apps. If a link opens the app, press and hold
+   it and choose Open in Safari.
+
+It has only been tested on made-up pages, not the real sites. It looks for labels such as
+"Sponsored" and "Promoted", so it may miss some ads, and a site redesign can stop it working.
 
 ## Install the Safari app
 
@@ -47,18 +79,22 @@ If a site doesn't work properly, add it to **Allowed sites** in the app and relo
 
 ## Change what is blocked
 
-The built-in lists are in `ContentBlocker/filters.json`. They're a short, hand-picked set of
-common ad and tracking companies, so they catch less than a full list such as EasyList.
+- `ContentBlocker/filters.json` is a short hand-picked list that you can edit.
+- `ContentBlocker/easylist.json` has about 29,000 domains and 13,000 ad-box patterns from
+  EasyList and EasyPrivacy. To update it, follow the steps at the top of
+  `scripts/update_lists.py`. Its licence is in `LICENSE-EasyList.md`.
 
 After adding or removing source files, rebuild the project file with
 `gem install xcodeproj && ruby scripts/generate_project.rb`.
 
 ## Tests
 
-Run from this folder. The second step needs Linux with WebKitGTK
-(`apt install gir1.2-webkit2-4.1 python3-gi xvfb`).
+GitHub runs these on every push. To run them yourself from this folder (the last step needs
+Linux with `apt install gir1.2-webkit2-4.1 python3-gi xvfb`):
 
     mkdir -p .build
-    swiftc -swift-version 5 Shared/*.swift Tests/main.swift -o .build/rule_tests
-    .build/rule_tests ContentBlocker/filters.json .build
+    swiftc -O -swift-version 5 Shared/*.swift Tests/main.swift -o .build/rule_tests
+    .build/rule_tests ContentBlocker .build
     xvfb-run -a python3 Tests/webkit_test.py .build
+
+`node Tests/blur_test.js` tests the blur script. It needs Playwright and isn't run by GitHub.

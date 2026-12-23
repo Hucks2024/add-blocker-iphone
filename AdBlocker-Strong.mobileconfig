@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadIdentifier</key>
+	<string>io.github.hucks2024.add-blocker-iphone-strong</string>
+	<key>PayloadUUID</key>
+	<string>7C1635EC-96AA-4C46-A3C1-CD386C8149FD</string>
+	<key>PayloadScope</key>
+	<string>System</string>
+	<key>PayloadDisplayName</key>
+	<string>Ad Blocker Strong (all apps)</string>
+	<key>PayloadDescription</key>
+	<string>Blocks known ad and tracking servers in all apps by using Control D's public DNS service with the HaGeZi Pro++ blocklist. Control D receives the names of the sites and servers your iPhone looks up. Remove this profile to turn it off.</string>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>io.github.hucks2024.add-blocker-iphone-strong.dns</string>
+			<key>PayloadUUID</key>
+			<string>7C38850C-E419-4997-8E30-F99834C40590</string>
+			<key>PayloadDisplayName</key>
+			<string>Control D with HaGeZi Pro++</string>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerURL</key>
+				<string>https://freedns.controld.com/x-hagezi-proplus</string>
+				<key>ServerAddresses</key>
+				<array>
+					<string>76.76.2.11</string>
+					<string>2606:1a40::11</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>
