@@ -8,30 +8,35 @@ on:
 permissions:
   contents: read
 
+env:
+  KEY_ID: ${{ secrets.ASC_KEY_ID }}
+  ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+  TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
 jobs:
+  # Finds mistakes in seconds, before waiting for a Mac.
+  secrets:
+    name: Check the secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 scripts/prepare_signing.py "$RUNNER_TEMP/key.p8"
+
   testflight:
+    name: Build and upload
+    needs: secrets
     runs-on: macos-15-intel
     timeout-minutes: 30
-    env:
-      KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v5
 
-      - name: Check the secrets are set
+      - name: Prepare the key
         env:
           KEY: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          for name in KEY_ID ISSUER_ID TEAM_ID KEY; do
-            if [ -z "${!name}" ]; then echo "::error::A secret is missing ($name). See TESTFLIGHT.md."; exit 1; fi
-          done
-          umask 077
-          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8"
-          if ! openssl pkey -in "$RUNNER_TEMP/key.p8" -noout 2>/dev/null; then
-            echo "::error::ASC_KEY_P8 isn't a complete key. Paste the whole file, including the BEGIN and END lines."
-            exit 1
-          fi
+        run: python3 scripts/prepare_signing.py "$RUNNER_TEMP/key.p8"
 
       - name: Choose the newest Xcode 26
         run: |
