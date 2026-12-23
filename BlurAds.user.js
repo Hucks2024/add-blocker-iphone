@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blur Ads
 // @description  Blurs sponsored posts on Facebook, Instagram and LinkedIn. Tap one to show it.
-// @version      1.2
+// @version      1.3
 // @match        https://*.facebook.com/*
 // @match        https://*.instagram.com/*
 // @match        https://*.linkedin.com/*
@@ -23,6 +23,14 @@
   if (!site) return;
   const posts = POSTS[site];
 
+  // The Feeds app sets these. In Safari, ads are blurred.
+  const options = { remove: false, showStatus: true, ...globalThis.blurAdsOptions };
+
+  // Stories and reels fill the screen, so removing one would leave a blank page.
+  const fullScreen = () => /^\/(stories|reels?)\b/.test(location.pathname);
+  // On LinkedIn, only the feed has promoted posts. Jobs and messages use the same words.
+  const active = () => site !== "linkedin.com" || /^\/(feed\b.*)?$/.test(location.pathname);
+
   // The label must be the whole text of an element, so a post that only mentions
   // "sponsored" isn't blurred.
   const LABEL = new RegExp(
@@ -37,6 +45,7 @@
 
   // Two layers: the post's contents are blurred, and a frosted cover goes over all of it.
   const CSS = `
+    [data-ad-blur="removed"] { display: none !important; }
     [data-ad-blur="on"] {
       position: relative !important; isolation: isolate !important;
       overflow: hidden !important; cursor: pointer;
@@ -73,11 +82,17 @@
     return value.length > 1 && value.length < 80 && LABEL.test(value);
   };
 
+  // Ad labels are in a post's header. Anything lower down is a caption or a comment.
+  function inHeader(element, post) {
+    if (fullScreen()) return true;
+    return element.getBoundingClientRect().top - post.getBoundingClientRect().top < 250;
+  }
+
   function isAd(post) {
     if (post.matches(AD_MARK) || post.querySelector(AD_MARK)) return true;
     for (const element of post.querySelectorAll("span, a, p, div, h4, [aria-label], [aria-labelledby]")) {
       // Comments are nested posts on Facebook: their text says nothing about this one.
-      if (element.closest(posts) !== post) continue;
+      if (element.closest(posts) !== post || !inHeader(element, post)) continue;
       if (isLabel(element.getAttribute("aria-label"))) return true;
       const labelledBy = element.getAttribute("aria-labelledby");
       if (labelledBy && isLabel(document.getElementById(labelledBy.split(" ")[0])?.textContent)) return true;
@@ -130,9 +145,10 @@
     }
   }
 
-  function blur(post) {
-    post.dataset.adBlur = "on";
-    markParts(post);
+  function handle(post) {
+    const remove = options.remove && !fullScreen();
+    post.dataset.adBlur = remove ? "removed" : "on";
+    if (!remove) markParts(post);
     hushVideos(post);
     count += 1;
     showStatus();
@@ -147,15 +163,15 @@
     "padding:8px 14px;border-radius:18px;background:#0a66c2;color:#fff;white-space:nowrap;" +
     "font:600 14px -apple-system,sans-serif;pointer-events:none";
   function showStatus() {
-    if (window !== window.top) return;
-    status.textContent = `Blur Ads is on: ${count} blurred`;
+    if (window !== window.top || !options.showStatus) return;
+    status.textContent = `Blur Ads is on: ${count} ${options.remove ? "removed" : "blurred"}`;
     document.documentElement.append(status);
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => status.remove(), 5000);
   }
 
   function scan() {
-    if (!document.body) return;
+    if (!document.body || !active()) return;
     if (!style.isConnected) document.head?.append(style);
     for (const post of document.querySelectorAll('[data-ad-blur="on"]')) {
       markParts(post);
@@ -163,13 +179,13 @@
     }
     for (const post of document.querySelectorAll(posts)) {
       if (post.closest("[data-ad-blur]") || post.querySelector("[data-ad-blur]")) continue;
-      if (post.getBoundingClientRect().height <= innerHeight * 3 && isAd(post)) blur(post);
+      if (post.getBoundingClientRect().height <= innerHeight * 3 && isAd(post)) handle(post);
     }
     // Catches ads whose post isn't marked up in a way listed in POSTS.
     for (const label of findLabels()) {
       if (label.closest(`[data-ad-blur], [role="article"] [role="article"]`)) continue;
       const post = postAround(label);
-      if (post && !post.querySelector("[data-ad-blur]")) blur(post);
+      if (post && inHeader(label, post) && !post.querySelector("[data-ad-blur]")) handle(post);
     }
   }
 

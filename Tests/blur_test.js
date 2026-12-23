@@ -56,6 +56,28 @@ const PAGES = {
     check((await page.locator('#p0 [data-ad-blur="shown"]').count()) === 1, `${url} tap shows it`);
     await page.close();
   }
+  // As used by the Feeds app: ads are removed, and lookalikes are left alone.
+  const opened = async (url, html) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route("**/*", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: "<!DOCTYPE html><head></head><body><main>" + html + "</main></body>" }));
+    await page.goto(url);
+    await page.evaluate("globalThis.blurAdsOptions = { remove: true, showStatus: false };" + script);
+    await page.waitForTimeout(100);
+    return page;
+  };
+  const ad = `<article id="ad"><span>Sponsored</span><div style="height:300px"></div></article>`;
+  const comment = `<article id="post"><b>friend</b><div style="height:400px"></div><span>Ad</span></article>`;
+  let page = await opened("https://www.instagram.com/", ad + comment);
+  check(!(await page.locator("#ad").isVisible()), "remove mode hides an ad");
+  check(await page.locator("#post").isVisible(), "remove mode keeps a post with the comment 'Ad'");
+  check((await page.locator("#blur-ads-status").count()) === 0, "remove mode can run without a message");
+  page = await opened("https://www.instagram.com/stories/someone/1/", ad);
+  check(await page.locator('#ad[data-ad-blur="on"]').isVisible(), "a story ad is blurred, not removed");
+  const job = `<ul><li id="ad" style="height:300px"><b>Engineer</b><p>Promoted</p></li></ul>`;
+  page = await opened("https://www.linkedin.com/jobs/search/", job);
+  check(await page.locator("#ad").isVisible(), "promoted jobs are left alone");
+  page = await opened("https://www.linkedin.com/feed/", `<div data-urn="urn:li:activity:1" id="ad"><p>Promoted</p></div>`);
+  check(!(await page.locator("#ad").isVisible()), "remove mode hides a LinkedIn ad");
   await browser.close();
   process.exit(failed ? 1 : 0);
 })();

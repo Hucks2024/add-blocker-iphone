@@ -58,6 +58,20 @@ the script isn't running: check you're in Safari and not the app, then check ste
 It has only been tested on made-up pages, not the real sites. It looks for labels such as
 "Sponsored" and "Promoted", so it may miss some ads, and a site redesign can stop it working.
 
+## Feeds: Instagram and LinkedIn in one app
+
+The `Feeds` app shows Instagram's and LinkedIn's websites in one app, with adverts removed. You
+sign in on their own pages inside it, and it doesn't read, save or send your password.
+
+To install it, follow the steps below with a Mac, with these changes: choose **Feeds** at the top
+of the Xcode window before you press Run, choose your team for the **Feeds** target, and skip
+step 6.
+
+- These are the websites, so there are no notifications and some app features are missing.
+- "Continue with Google" may refuse to work inside it. Use your email and password.
+- Adverts in stories and reels are blurred, not removed. Some adverts may be missed.
+- It's a personal project, not made or approved by Instagram or LinkedIn.
+
 ## Install the Safari app
 
 You need a Mac with [Xcode](https://apps.apple.com/app/xcode/id497799835), an iPhone

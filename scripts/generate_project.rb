@@ -8,15 +8,16 @@ path = File.join(root, 'AdBlocker.xcodeproj')
 FileUtils.rm_rf(path)
 project = Xcodeproj::Project.new(path)
 
-groups = %w[Config Shared App ContentBlocker].to_h { |n| [n, project.main_group.new_group(n, n)] }
+groups = %w[Config Shared App ContentBlocker Feeds].to_h { |n| [n, project.main_group.new_group(n, n)] }
 config = groups['Config'].new_file('Settings.xcconfig')
 project.build_configurations.each { |c| c.base_configuration_reference = config }
 
 app = project.new_target(:application, 'AdBlocker', :ios, '16.0', nil, :swift)
 ext = project.new_target(:app_extension, 'ContentBlocker', :ios, '16.0', nil, :swift)
+feeds = project.new_target(:application, 'Feeds', :ios, '16.0', nil, :swift)
 
 # Swift links system frameworks itself; the default reference hard-codes an SDK version.
-[app, ext].each { |t| t.frameworks_build_phase.clear }
+[app, ext, feeds].each { |t| t.frameworks_build_phase.clear }
 project.frameworks_group.remove_from_project
 
 add = lambda do |dir, targets|
@@ -24,13 +25,15 @@ add = lambda do |dir, targets|
     ref = groups[dir].new_file(name)
     targets.each do |t|
       t.source_build_phase.add_file_reference(ref) if name.end_with?('.swift')
-      t.resources_build_phase.add_file_reference(ref) if name.end_with?('.json')
+      t.resources_build_phase.add_file_reference(ref) if name.end_with?('.json', '.xcassets')
     end
   end
 end
 add.call('Shared', [app, ext])
 add.call('App', [app])
 add.call('ContentBlocker', [ext])
+add.call('Feeds', [feeds])
+feeds.resources_build_phase.add_file_reference(project.main_group.new_file('BlurAds.user.js'))
 
 common = {
   'CODE_SIGN_STYLE' => 'Automatic',
@@ -56,6 +59,20 @@ app.build_configurations.each do |c|
     'INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad' =>
       'UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight')
 end
+feeds.build_configurations.each do |c|
+  c.build_settings.delete('ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME')
+  c.build_settings.merge!(common,
+    'ASSETCATALOG_COMPILER_APPICON_NAME' => 'AppIcon',
+    'PRODUCT_BUNDLE_IDENTIFIER' => '$(APP_BUNDLE_ID).feeds',
+    'LD_RUNPATH_SEARCH_PATHS' => ['$(inherited)', '@executable_path/Frameworks'],
+    'TARGETED_DEVICE_FAMILY' => '1',
+    'INFOPLIST_KEY_CFBundleDisplayName' => 'Feeds',
+    'INFOPLIST_KEY_NSCameraUsageDescription' => 'To take photos and videos for posts and stories.',
+    'INFOPLIST_KEY_NSMicrophoneUsageDescription' => 'To record sound with your videos.',
+    'INFOPLIST_KEY_UILaunchScreen_Generation' => 'YES',
+    'INFOPLIST_KEY_UIApplicationSceneManifest_Generation' => 'YES',
+    'INFOPLIST_KEY_UISupportedInterfaceOrientations' => 'UIInterfaceOrientationPortrait')
+end
 ext.build_configurations.each do |c|
   c.build_settings.merge!(common,
     'PRODUCT_BUNDLE_IDENTIFIER' => '$(APP_BUNDLE_ID).ContentBlocker',
@@ -72,6 +89,8 @@ embed.symbol_dst_subfolder_spec = :plug_ins
 embed.add_file_reference(ext.product_reference).settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 
 project.save
-scheme = Xcodeproj::XCScheme.new
-scheme.configure_with_targets(app, nil)
-scheme.save_as(path, 'AdBlocker')
+[app, feeds].each do |target|
+  scheme = Xcodeproj::XCScheme.new
+  scheme.configure_with_targets(target, nil)
+  scheme.save_as(path, target.name)
+end

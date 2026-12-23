@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -32,9 +36,16 @@ jobs:
           xvfb-run -a /usr/bin/python3 Tests/webkit_test.py .build
 
   app:
-    name: Build the app
-    runs-on: macos-latest
-    timeout-minutes: 20
+    name: Build ${{ matrix.app }}
+    # The Apple silicon runners were often unavailable for this project.
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [AdBlocker, Feeds]
+    env:
+      APP: .build/xcode/Build/Products/Release-iphoneos/${{ matrix.app }}.app
     steps:
       - uses: actions/checkout@v5
 
@@ -43,13 +54,16 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild build \
-            -project AdBlocker.xcodeproj -scheme AdBlocker -configuration Release \
+            -project AdBlocker.xcodeproj -scheme ${{ matrix.app }} -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath .build/xcode \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Check the Safari extension is inside the app
+      - name: Check the blocking rules are inside the app
         run: |
-          extension=.build/xcode/Build/Products/Release-iphoneos/AdBlocker.app/PlugIns/ContentBlocker.appex
-          test -f "$extension/filters.json"
-          test -f "$extension/easylist.json"
-          plutil -p "$extension/Info.plist"
+          if [ "${{ matrix.app }}" = Feeds ]; then
+            test -f "$APP/BlurAds.user.js"
+          else
+            test -f "$APP/PlugIns/ContentBlocker.appex/filters.json"
+            test -f "$APP/PlugIns/ContentBlocker.appex/easylist.json"
+          fi
+          plutil -p "$APP/Info.plist"
